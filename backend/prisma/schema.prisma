@@ -1,0 +1,350 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  PARENT
+  ADMIN
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionCategory {
+  MAKAN
+  MINUM
+  TRANSPORT
+  KOS
+  KULIAH
+  INTERNET
+  BELANJA
+  HIBURAN
+  KESEHATAN
+  LAINNYA
+}
+
+enum FinancialStatus {
+  AMAN
+  WASPADA
+  KRITIS
+}
+
+enum BehaviorLabel {
+  HEMAT
+  NORMAL
+  BOROS
+}
+
+enum NotificationType {
+  BUDGET_WARNING
+  BALANCE_LOW
+  SAVING_GOAL_REACHED
+  UNUSUAL_EXPENSE
+  DAILY_SUMMARY
+  PARENT_ALERT
+  LINK_REQUEST
+  LINK_APPROVED
+  LINK_REJECTED
+}
+
+enum LinkRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                String    @id @default(cuid())
+  name              String
+  email             String    @unique
+  phone             String?   @unique
+  password          String?
+  avatar            String?
+  role              Role      @default(STUDENT)
+  isEmailVerified   Boolean   @default(false)
+  isPhoneVerified   Boolean   @default(false)
+  isOnboarded       Boolean   @default(false)
+  googleId          String?   @unique
+  timezone          String    @default("Asia/Jakarta")
+  university        String?
+  city              String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  student           Student?
+  parent            Parent?
+  notifications     Notification[]
+  otpCodes          OtpCode[]
+  payments          Payment[]
+
+  subscriptionPlan    String    @default("FREE")  // FREE | PRO
+  subscriptionExpiry  DateTime?
+
+  @@index([email])
+  @@index([phone])
+}
+
+model Student {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  wallet            Wallet?
+  budgets           Budget[]
+  savingGoals       SavingGoal[]
+  achievements      Achievement[]
+  financialInsights FinancialInsight[]
+  linkRequests      ParentLinkRequest[]
+  
+  parentId          String?
+  parent            Parent?   @relation(fields: [parentId], references: [id])
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Parent {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  students          Student[]
+  linkRequests      ParentLinkRequest[]
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model ParentLinkRequest {
+  id          String            @id @default(cuid())
+  parentId    String
+  parent      Parent            @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status      LinkRequestStatus @default(PENDING)
+  message     String?           // Optional message from parent
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([parentId, studentId])
+  @@index([studentId, status])
+}
+
+model Wallet {
+  id                String    @id @default(cuid())
+  studentId         String    @unique
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  balance           Decimal   @default(0) @db.Decimal(15, 2)
+  monthlyAllowance  Decimal   @default(0) @db.Decimal(15, 2)
+  dailyBudget       Decimal   @default(0) @db.Decimal(15, 2)
+  monthlyBudget     Decimal   @default(0) @db.Decimal(15, 2)
+  
+  transactions      Transaction[]
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Transaction {
+  id                String              @id @default(cuid())
+  walletId          String
+  wallet            Wallet              @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  
+  type              TransactionType
+  amount            Decimal             @db.Decimal(15, 2)
+  category          TransactionCategory?
+  customCategory    String?
+  source            String?
+  note              String?
+  transactionDate   DateTime
+  
+  // ML Dataset Fields - future-proof
+  remainingBalance  Decimal             @db.Decimal(15, 2)
+  dailyBudgetAtTime Decimal             @db.Decimal(15, 2)
+  monthlyBudgetAtTime Decimal           @db.Decimal(15, 2)
+  spendingFrequency Int                 @default(0)
+  isUnusual         Boolean             @default(false)
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([walletId, transactionDate])
+  @@index([walletId, type])
+  @@index([transactionDate])
+}
+
+model Budget {
+  id                String    @id @default(cuid())
+  studentId         String
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  category          TransactionCategory
+  amount            Decimal   @db.Decimal(15, 2)
+  spent             Decimal   @default(0) @db.Decimal(15, 2)
+  month             Int
+  year              Int
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([studentId, category, month, year])
+}
+
+model SavingGoal {
+  id                String    @id @default(cuid())
+  studentId         String
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  name              String
+  targetAmount      Decimal   @db.Decimal(15, 2)
+  currentAmount     Decimal   @default(0) @db.Decimal(15, 2)
+  deadline          DateTime?
+  isCompleted       Boolean   @default(false)
+  completedAt       DateTime?
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Notification {
+  id                String              @id @default(cuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type              NotificationType
+  title             String
+  message           String
+  isRead            Boolean             @default(false)
+  data              Json?
+  
+  createdAt         DateTime            @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
+
+model Achievement {
+  id                String    @id @default(cuid())
+  studentId         String
+  student           Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  name              String
+  description       String
+  icon              String
+  unlockedAt        DateTime  @default(now())
+  
+  createdAt         DateTime  @default(now())
+}
+
+model FinancialInsight {
+  id                String          @id @default(cuid())
+  studentId         String
+  student           Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  month             Int
+  year              Int
+  
+  totalIncome       Decimal         @default(0) @db.Decimal(15, 2)
+  totalExpense      Decimal         @default(0) @db.Decimal(15, 2)
+  avgDailyExpense   Decimal         @default(0) @db.Decimal(15, 2)
+  topCategory       String?
+  busiestDay        String?
+  savingRate        Decimal         @default(0) @db.Decimal(5, 2)
+  
+  financialStatus   FinancialStatus @default(AMAN)
+  behaviorLabel     BehaviorLabel   @default(NORMAL)
+  
+  // Rule-based predictions (V1) - will be replaced by ML in V2
+  predictedEndBalance Decimal       @default(0) @db.Decimal(15, 2)
+  
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@unique([studentId, month, year])
+}
+
+model OtpCode {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  code              String
+  type              String    // phone | email
+  expiresAt         DateTime
+  isUsed            Boolean   @default(false)
+  
+  createdAt         DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentType {
+  TOPUP_WALLET
+  UPGRADE_PRO
+}
+
+enum PaymentChannel {
+  GOPAY
+  DANA
+  OVO
+  SHOPEEPAY
+  LINKAJA
+  QRIS
+  BCA_VA
+  BNI_VA
+  BRI_VA
+  MANDIRI_VA
+  PERMATA_VA
+  INDOMARET
+  ALFAMART
+  CREDIT_CARD
+}
+
+model Payment {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  orderId         String          @unique
+  type            PaymentType
+  amount          Decimal         @db.Decimal(15, 2)
+  status          PaymentStatus   @default(PENDING)
+  channel         PaymentChannel?
+
+  snapToken       String?         // Midtrans Snap token
+  snapRedirectUrl String?         // Midtrans redirect URL
+  midtransResponse Json?          // Raw Midtrans response
+
+  // For topup
+  topupAmount     Decimal?        @db.Decimal(15, 2)
+
+  // For PRO subscription
+  planType        String?         // monthly | yearly
+  expiresAt       DateTime?
+
+  paidAt          DateTime?
+  expiredAt       DateTime?
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId, status])
+  @@index([orderId])
+}

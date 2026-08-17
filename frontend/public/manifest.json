@@ -1,0 +1,43 @@
+{
+  "name": "SAVERA - Kelola Keuangan Cerdas",
+  "short_name": "SAVERA",
+  "description": "Aplikasi manajemen keuangan cerdas untuk mahasiswa dan orang tua. Catat transaksi, atur budget, pantau tabungan.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F9FAFB",
+  "theme_color": "#6F93A1",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["finance", "productivity", "utilities"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Buka dashboard keuangan",
+      "url": "/dashboard"
+    },
+    {
+      "name": "Transaksi",
+      "short_name": "Transaksi",
+      "description": "Lihat riwayat transaksi",
+      "url": "/transactions"
+    },
+    {
+      "name": "Tabungan",
+      "short_name": "Tabungan",
+      "description": "Kelola target tabungan",
+      "url": "/savings"
+    }
+  ],
+  "prefer_related_applications": false
+}
