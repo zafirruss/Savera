@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { transactionService } from '@/services/transaction.service';
 import { Transaction } from '@/types';
+import { useDataRefreshStore } from '@/store/dataRefreshStore';
 
 interface UseTransactionsOptions {
   type?: string;
@@ -13,23 +14,23 @@ interface UseTransactionsOptions {
 
 export function useTransactions(options: UseTransactionsOptions = {}) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [total, setTotal]               = useState(0);
+  const [totalPages, setTotalPages]     = useState(0);
+  const [loading, setLoading]           = useState(true);
+  const [error, setError]               = useState<string | null>(null);
+  const lastRefreshedAt                 = useDataRefreshStore((s) => s.lastRefreshedAt);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // Remove empty string params
       const params: any = {};
-      if (options.type) params.type = options.type;
-      if (options.category) params.category = options.category;
+      if (options.type)      params.type      = options.type;
+      if (options.category)  params.category  = options.category;
       if (options.startDate) params.startDate = options.startDate;
-      if (options.endDate) params.endDate = options.endDate;
-      if (options.page) params.page = options.page;
-      if (options.limit) params.limit = options.limit;
+      if (options.endDate)   params.endDate   = options.endDate;
+      if (options.page)      params.page      = options.page;
+      if (options.limit)     params.limit     = options.limit;
 
       const res = await transactionService.getAll(params);
       setTransactions(res.data.data.transactions);
@@ -42,6 +43,14 @@ export function useTransactions(options: UseTransactionsOptions = {}) {
     }
   }, [JSON.stringify(options)]); // eslint-disable-line
 
+  // Fetch awal dan ketika options berubah
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  // Re-fetch ketika ada transaksi baru ditambah/dihapus dari mana saja
+  useEffect(() => {
+    if (lastRefreshedAt === 0) return;
+    fetchData();
+  }, [lastRefreshedAt]); // eslint-disable-line
+
   return { transactions, total, totalPages, loading, error, refetch: fetchData };
 }

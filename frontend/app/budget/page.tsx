@@ -46,8 +46,8 @@ export default function BudgetPage() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const getBudgetAmount = (cat: string) => budgets.find(b => b.category === cat)?.amount || 0;
-  const totalBudget = budgets.reduce((s, b) => s + b.amount, 0);
+  const getBudgetAmount = (cat: string) => parseFloat(String(budgets.find(b => b.category === cat)?.amount || 0));
+  const totalBudget = budgets.reduce((s, b) => s + parseFloat(String(b.amount || 0)), 0);
   const totalSpent  = ALL_CATEGORIES.reduce((s, c) => s + (spendingMap[c] || 0), 0);
   const overallPct  = totalBudget > 0 ? Math.min(Math.round((totalSpent / totalBudget) * 100), 100) : 0;
 

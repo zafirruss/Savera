@@ -19,8 +19,11 @@ export function calculateBehaviorLabel(totalExpense: number, monthlyBudget: numb
 }
 
 export function predictEndBalance(currentBalance: number, avgDailyExpense: number, avgDailyIncome: number, daysLeft: number): number {
-  const netDailyFlow = avgDailyIncome - avgDailyExpense;
-  return currentBalance + (netDailyFlow * daysLeft);
+  // Untuk mahasiswa, pemasukan biasanya berupa uang jajan/kiriman yang sudah diterima
+  // dan sudah tercermin di saldo saat ini — bukan pemasukan harian yang terus mengalir.
+  // Oleh karena itu prediksi akhir bulan = saldo saat ini dikurangi proyeksi pengeluaran saja.
+  const projectedExpense = avgDailyExpense * daysLeft;
+  return currentBalance - projectedExpense;
 }
 
 export function getDaysLeftInMonth(): number {

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, CheckCircle, Wallet, Target, Calendar, TrendingUp } from "lucide-react";
+import { ChevronLeft, CheckCircle, Wallet, Target, Calendar, TrendingUp, BarChart2, DollarSign } from "lucide-react";
 import { walletService } from "@/services/wallet.service";
 import { useAuthStore } from "@/store/authStore";
 import { formatCurrency } from "@/lib/utils";
@@ -151,7 +151,7 @@ export default function OnboardingPage() {
                 <p className="text-[10px] text-[#9ca3af] mt-1">Berapa maksimal pengeluaran per hari?</p>
               </div>
               <div>
-                <label className={labelClass}>📊 Budget Bulanan</label>
+                <label className={labelClass}><span className="inline-flex items-center gap-1"><BarChart2 className="w-3 h-3" /> Budget Bulanan</span></label>
                 <input
                   type="number"
                   placeholder="Rp 0"
@@ -180,7 +180,7 @@ export default function OnboardingPage() {
           {step === 3 && (
             <motion.div key="s3" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.25 }} className="space-y-4">
               <div>
-                <label className={labelClass}>🎯 Nama Target Tabungan</label>
+                <label className={labelClass}><span className="inline-flex items-center gap-1"><Target className="w-3 h-3" /> Nama Target Tabungan</span></label>
                 <input
                   placeholder="Contoh: Beli Laptop, Liburan Bali..."
                   value={form.savingGoalName}
@@ -189,7 +189,7 @@ export default function OnboardingPage() {
                 />
               </div>
               <div>
-                <label className={labelClass}>💵 Jumlah Target</label>
+                <label className={labelClass}><span className="inline-flex items-center gap-1"><DollarSign className="w-3 h-3" /> Jumlah Target</span></label>
                 <input
                   type="number"
                   placeholder="Rp 0"

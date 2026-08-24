@@ -15,10 +15,8 @@ import NotificationBell from "@/components/layout/NotificationBell";
 import {
   LayoutDashboard, ArrowUpDown, PiggyBank, BarChart3,
   LogOut, Sun, Moon, Users, BarChart2, Trophy, Settings,
-  Crown, Receipt, X, Menu,
+  Crown, X, Menu,
 } from "lucide-react";
-
-const SIDEBAR_W = 72; // px
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -58,26 +56,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <>
-      {/* ── Mobile overlay ── */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 lg:hidden"
-            onClick={() => setOpen(false)}
-          />
-        )}
-      </AnimatePresence>
+      {/* ── Mobile overlay — CSS transition, bukan framer-motion ── */}
+      {open && (
+        <div
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 lg:hidden layout-overlay"
+          onClick={() => setOpen(false)}
+        />
+      )}
 
-      {/* ── Sidebar — fixed sepenuhnya, tidak masuk flex flow ── */}
+      {/* ── Sidebar ── */}
       <aside className={`
         fixed top-0 left-0 bottom-0 z-40
         w-[72px] flex flex-col items-center
         bg-gradient-to-b from-[#6F93A1] via-[#5b859a] to-[#4A7B8C]
         py-5 gap-1
-        transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
-        ${open ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"}
+        sidebar-slide
+        ${open ? "sidebar-open" : ""}
       `}>
         {/* Logo */}
         <Link href="/dashboard"
@@ -87,22 +81,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Mobile close */}
         <button
           onClick={() => setOpen(false)}
-          className="lg:hidden absolute top-4 right-2 text-white/70 hover:text-white p-1"
+          className="lg:hidden absolute top-4 right-2 text-white/70 hover:text-white p-1 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
 
-        {/* Nav icons */}
+        {/* Nav icons — CSS stagger animation */}
         <nav className="flex-1 flex flex-col items-center gap-1.5 overflow-y-auto py-1 w-full px-2" aria-label="Main navigation">
           {navItems.map((item, i) => {
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             return (
-              <motion.div
+              <div
                 key={item.href}
-                initial={{ opacity: 0, x: -16 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.04, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="w-full flex justify-center"
+                className="w-full flex justify-center nav-item-enter"
+                style={{ animationDelay: `${i * 40}ms` }}
               >
                 <Link
                   href={item.href}
@@ -117,52 +109,49 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   `}
                 >
                   <item.icon className="w-5 h-5" />
+                  {/* Tooltip */}
                   <span className="hidden lg:flex absolute left-[calc(100%+12px)] px-2.5 py-1.5 rounded-xl bg-[#2d4a57] text-white text-xs font-semibold whitespace-nowrap pointer-events-none opacity-0 group-hover:opacity-100 transition-all duration-150 z-50 shadow-xl items-center">
                     {item.label}
                   </span>
                 </Link>
-              </motion.div>
+              </div>
             );
           })}
         </nav>
 
-        {/* PRO crown */}
+        {/* PRO crown — CSS hover, no motion wrapper */}
         {user?.role === "STUDENT" && (
-          <motion.div whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.92 }}>
-            <Link href="/upgrade" title="Upgrade PRO"
-              className="w-11 h-11 rounded-2xl bg-amber-400/20 hover:bg-amber-400/35 flex items-center justify-center transition-all duration-200 mb-1"
-            >
-              <Crown className="w-5 h-5 text-amber-300" />
-            </Link>
-          </motion.div>
+          <Link href="/upgrade" title="Upgrade PRO"
+            className="w-11 h-11 rounded-2xl bg-amber-400/20 hover:bg-amber-400/35 flex items-center justify-center transition-all duration-200 mb-1 hover:scale-110 active:scale-95"
+          >
+            <Crown className="w-5 h-5 text-amber-300" />
+          </Link>
         )}
 
         {/* Avatar */}
-        <motion.div whileHover={{ scale: 1.08 }}
-          className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center text-white text-sm font-bold mb-1 cursor-default select-none"
-        >
+        <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center text-white text-sm font-bold mb-1 cursor-default select-none">
           {user?.name?.charAt(0).toUpperCase()}
-        </motion.div>
+        </div>
 
         {/* Logout */}
-        <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}
-          onClick={confirmLogout} title={t.common.logout}
-          className="w-11 h-11 rounded-2xl text-white/65 hover:text-red-300 hover:bg-red-400/20 flex items-center justify-center transition-colors"
+        <button
+          onClick={confirmLogout}
+          title={t.common.logout}
+          className="w-11 h-11 rounded-2xl text-white/65 hover:text-red-300 hover:bg-red-400/20 flex items-center justify-center transition-colors hover:scale-110 active:scale-95 transition-transform duration-150"
         >
           <LogOut className="w-5 h-5" />
-        </motion.button>
+        </button>
       </aside>
 
-      {/* ── Topbar — fixed, offset dari sidebar di desktop ── */}
+      {/* ── Topbar ── */}
       <header className="fixed top-0 right-0 left-0 lg:left-[72px] z-20 h-14 flex items-center justify-between px-4 md:px-6 topbar-glass">
         {/* Hamburger */}
-        <motion.button
-          whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}
+        <button
           onClick={() => setOpen(true)}
-          className="lg:hidden p-2 rounded-xl text-[#6b7280] dark:text-slate-400 hover:bg-[#f0f6f8] dark:hover:bg-[#1e2a3a] transition-colors"
+          className="lg:hidden p-2 rounded-xl text-[#6b7280] dark:text-slate-400 hover:bg-[#f0f6f8] dark:hover:bg-[#1e2a3a] transition-colors active:scale-95 transition-transform duration-100"
         >
           <Menu className="w-5 h-5" />
-        </motion.button>
+        </button>
 
         {/* Brand / page name */}
         <div className="flex items-center gap-2">
@@ -173,53 +162,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         <div className="flex items-center gap-1.5 ml-auto">
-          {/* Language */}
+          {/* Language toggle */}
           {mounted && (
-            <motion.button
-              whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}
+            <button
               onClick={() => setLanguage(language === "id" ? "en" : "id")}
               title={language === "id" ? "Switch to English" : "Ganti ke Bahasa Indonesia"}
-              className="w-9 h-9 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-xs font-bold text-[#6F93A1] hover:bg-[#daeaf0] dark:hover:bg-[#263850] transition-all duration-200 select-none border border-[#e2ecf0] dark:border-[#2a3a4e]"
+              className="w-9 h-9 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-xs font-bold text-[#6F93A1] hover:bg-[#daeaf0] dark:hover:bg-[#263850] transition-all duration-200 select-none border border-[#e2ecf0] dark:border-[#2a3a4e] hover:scale-110 active:scale-95"
             >
               {language === "id" ? "🇮🇩" : "🇬🇧"}
-            </motion.button>
+            </button>
           )}
 
-          {/* Theme */}
+          {/* Theme toggle */}
           {mounted && (
-            <motion.button
-              whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.92 }}
+            <button
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="w-9 h-9 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#6F93A1] hover:bg-[#daeaf0] dark:hover:bg-[#263850] transition-all duration-200"
+              className="w-9 h-9 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#6F93A1] hover:bg-[#daeaf0] dark:hover:bg-[#263850] transition-all duration-200 hover:scale-110 active:scale-95 overflow-hidden"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={{ rotate: -90, opacity: 0, scale: 0.5 }}
-                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                  exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
-                  transition={{ duration: 0.18 }}
-                >
-                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                </motion.span>
-              </AnimatePresence>
-            </motion.button>
+              {/* Simple fade swap — no AnimatePresence needed */}
+              <span key={theme} className="theme-icon-enter">
+                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </span>
+            </button>
           )}
           <NotificationBell />
         </div>
       </header>
 
-      {/* ── Main content — offset topbar (pt-14) & sidebar (lg:pl-[72px]) ── */}
+      {/* ── Main content ── */}
       <main className="pt-14 lg:pl-[72px] min-h-screen bg-[#F9FAFB] dark:bg-[#0f1723]">
         <div className="p-4 md:p-6 pb-24 lg:pb-6">
-          <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          >
+          {/* Page enter animation via CSS — same effect, no framer-motion */}
+          <div key={pathname} className="page-enter">
             <AuthGuard>{children}</AuthGuard>
-          </motion.div>
+          </div>
         </div>
       </main>
 

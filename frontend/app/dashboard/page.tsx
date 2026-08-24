@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { FullCurrencyCounter } from "@/components/ui/AnimatedCounter";
 import EmptyState from "@/components/ui/EmptyState";
@@ -14,14 +14,26 @@ import FinancialStatusBadge from "@/components/dashboard/FinancialStatusBadge";
 import BudgetProgress from "@/components/dashboard/BudgetProgress";
 import SavingGoalCard from "@/components/dashboard/SavingGoalCard";
 import TransactionForm from "@/components/forms/TransactionForm";
-import MonthlyChart from "@/components/charts/MonthlyChart";
-import CategoryChart from "@/components/charts/CategoryChart";
 import { useDashboardAnalytics, useMonthlyChart, useCategoryChart } from "@/hooks/useAnalytics";
 import { useSavingGoals } from "@/hooks/useSavingGoals";
 import { useAuthStore } from "@/store/authStore";
 import { useTranslation } from "@/lib/i18n";
 import { formatCurrency, getGreeting, getCurrentMonth } from "@/lib/utils";
 import { TrendingUp, TrendingDown, ArrowUpCircle, ArrowDownCircle, MoreHorizontal, AlertTriangle, BarChart2, CreditCard, Lightbulb } from "lucide-react";
+
+/* ── Lazy load chart komponen — tidak masuk initial bundle (~200 KB saved) ── */
+const MonthlyChart = dynamic(() => import("@/components/charts/MonthlyChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[220px] rounded-2xl bg-[#f0f6f8] dark:bg-[#1e2a3a] animate-shimmer" />
+  ),
+});
+const CategoryChart = dynamic(() => import("@/components/charts/CategoryChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[220px] rounded-2xl bg-[#f0f6f8] dark:bg-[#1e2a3a] animate-shimmer" />
+  ),
+});
 
 export default function DashboardPage() {
   const { t } = useTranslation();
@@ -45,8 +57,7 @@ export default function DashboardPage() {
 
         {/* ── Overspending Alert ── */}
         {isKritis && (
-          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-            className="bg-gradient-to-r from-[#FF1717] to-[#cc0000] rounded-3xl p-4 text-white flex items-center justify-between shadow-lg">
+          <div className="animate-slide-up bg-gradient-to-r from-[#FF1717] to-[#cc0000] rounded-3xl p-4 text-white flex items-center justify-between shadow-lg">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-2xl bg-white/20 flex items-center justify-center">
                 <AlertTriangle className="w-5 h-5 text-white" />
@@ -57,7 +68,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <span className="text-xs font-bold bg-white/20 px-3 py-1.5 rounded-full">{t.dashboard.warning}</span>
-          </motion.div>
+          </div>
         )}
 
         {/* ── Header ── */}
@@ -75,12 +86,10 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* ── 3 Main stat cards ── */}
+        {/* ── 3 Main stat cards — CSS stagger ── */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* Balance — teal gradient card */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-gradient-to-br from-[#6F93A1] to-[#4A7B8C] rounded-3xl p-5 text-white shadow-[0_8px_32px_rgba(111,147,161,0.35)] sm:col-span-1 relative overflow-hidden card-lift">
-            {/* decorative orbs */}
+          {/* Balance card */}
+          <div className="animate-slide-up stagger-1 bg-gradient-to-br from-[#6F93A1] to-[#4A7B8C] rounded-3xl p-5 text-white shadow-[0_8px_32px_rgba(111,147,161,0.35)] sm:col-span-1 relative overflow-hidden card-lift">
             <div className="absolute -top-6 -right-6 w-28 h-28 bg-white/10 rounded-full pointer-events-none" />
             <div className="absolute -bottom-8 -left-4 w-24 h-24 bg-white/06 rounded-full pointer-events-none" />
             <p className="text-xs text-white/70 font-medium mb-1 relative">{t.dashboard.balance}</p>
@@ -96,11 +105,10 @@ export default function DashboardPage() {
                 <FullCurrencyCounter value={data?.totalExpense || 0} className="text-sm font-bold block" />
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Monthly Income */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
+          <div className="animate-slide-up stagger-2 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-[#9ca3af] dark:text-slate-500 uppercase tracking-wide">{t.dashboard.monthlyIncome}</p>
               <div className="w-8 h-8 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center">
@@ -110,11 +118,10 @@ export default function DashboardPage() {
             <FullCurrencyCounter value={data?.totalIncome || 0} className="text-2xl font-bold text-[#6F93A1] mb-0.5 block" />
             <p className="text-xs text-[#9ca3af] dark:text-slate-500">{t.dashboard.dailyAvg}</p>
             <p className="text-sm font-semibold text-[#374151] dark:text-slate-300">{formatCurrency(data?.avgDailyIncome || 0)}</p>
-          </motion.div>
+          </div>
 
           {/* Monthly Expense */}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
+          <div className="animate-slide-up stagger-3 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-semibold text-[#9ca3af] dark:text-slate-500 uppercase tracking-wide">{t.dashboard.monthlyExpense}</p>
               <div className="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center">
@@ -124,9 +131,9 @@ export default function DashboardPage() {
             <FullCurrencyCounter value={data?.totalExpense || 0} className="text-2xl font-bold text-[#FF1717] mb-0.5 block" />
             <p className="text-xs text-[#9ca3af] dark:text-slate-500">{t.dashboard.endOfMonthPrediction}</p>
             <p className={`text-sm font-semibold ${(data?.predictedEndBalance || 0) < 0 ? "text-[#FF1717]" : "text-emerald-600"}`}>
-              {(data?.predictedEndBalance || 0) >= 0 ? "+" : ""}{formatCurrency(data?.predictedEndBalance || 0)}
+              {formatCurrency(data?.predictedEndBalance || 0)}
             </p>
-          </motion.div>
+          </div>
         </div>
 
         {/* ── Quick actions ── */}
@@ -141,8 +148,7 @@ export default function DashboardPage() {
 
         {/* ── Budget Progress ── */}
         {data && (data.monthlyBudget > 0 || data.dailyBudget > 0) && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
+          <div className="animate-slide-up stagger-4 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-[#111827] dark:text-slate-100">Budget Usage</h3>
               <button className="w-7 h-7 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#9ca3af] dark:text-slate-500 hover:bg-[#daeaf0] transition-colors">
@@ -157,7 +163,7 @@ export default function DashboardPage() {
               <BudgetProgress label="Rata-rata vs Budget Harian"
                 spent={data.avgDailyExpense} budget={data.dailyBudget} />
             )}
-          </motion.div>
+          </div>
         )}
 
         {/* ── Insights ── */}
@@ -166,8 +172,7 @@ export default function DashboardPage() {
         {/* ── Spending Breakdown + Recent Transactions ── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Spending chart */}
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
+          <div className="animate-slide-up stagger-4 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-[#111827] dark:text-slate-100">Kategori Pengeluaran</h3>
               <button className="w-7 h-7 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#9ca3af] dark:text-slate-500">
@@ -189,11 +194,10 @@ export default function DashboardPage() {
                 }
               />
             )}
-          </motion.div>
+          </div>
 
           {/* Recent transactions */}
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.30, type: "spring", stiffness: 260, damping: 24 }}
-            className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] shadow-card overflow-hidden card-lift">
+          <div className="animate-slide-up stagger-5 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] shadow-card overflow-hidden card-lift">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#f0f6f8] dark:border-[#2a3a4e]">
               <h3 className="font-bold text-[#111827] dark:text-slate-100">Transaksi Terbaru</h3>
               <Link href="/transactions" className="text-xs text-[#6F93A1] font-semibold hover:text-[#4A7B8C] transition-colors">Lihat Semua</Link>
@@ -215,12 +219,11 @@ export default function DashboardPage() {
                 </button>
               }
             />
-          </motion.div>
+          </div>
         </div>
 
-        {/* ── Monthly chart ── */}
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, type: "spring", stiffness: 260, damping: 24 }}
-          className="bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
+        {/* ── Monthly chart — lazy loaded ── */}
+        <div className="animate-slide-up stagger-5 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-5 shadow-card card-lift">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-[#111827] dark:text-slate-100">Tren Bulanan</h3>
             <button className="w-7 h-7 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#9ca3af] dark:text-slate-500">
@@ -228,11 +231,11 @@ export default function DashboardPage() {
             </button>
           </div>
           <MonthlyChart data={monthlyData} />
-        </motion.div>
+        </div>
 
         {/* ── Saving Goals preview ── */}
         {goals.length > 0 && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
+          <div className="animate-slide-up stagger-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-[#111827] dark:text-slate-100">Target Tabungan</h3>
               <Link href="/savings"><Button variant="outline" size="sm" className="rounded-xl">Lihat Semua</Button></Link>
@@ -240,13 +243,12 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {goals.slice(0, 2).map((goal, i) => <SavingGoalCard key={goal.id} goal={goal} delay={0.1 * i} />)}
             </div>
-          </motion.div>
+          </div>
         )}
 
         {/* Empty state */}
         {!loading && data && data.totalIncome === 0 && data.totalExpense === 0 && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}
-            className="rounded-3xl border-2 border-dashed border-[#daeaf0] dark:border-[#2a3a4e] overflow-hidden">
+          <div className="animate-fade-in rounded-3xl border-2 border-dashed border-[#daeaf0] dark:border-[#2a3a4e] overflow-hidden">
             <EmptyState
               icon={<Lightbulb className="w-8 h-8 text-[#6F93A1]" />}
               title="Mulai Catat Keuanganmu! 🎉"
@@ -264,7 +266,7 @@ export default function DashboardPage() {
                 </button>
               }
             />
-          </motion.div>
+          </div>
         )}
       </div>
 

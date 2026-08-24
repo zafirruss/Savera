@@ -71,3 +71,19 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+/* ── Granular selectors — pakai ini di komponen agar tidak re-render
+   saat state lain berubah (mis: isLoading) ── */
+export const useUser               = () => useAuthStore((s) => s.user);
+export const useIsAuthenticated    = () => useAuthStore((s) => s.isAuthenticated);
+export const useAccessToken        = () => useAuthStore((s) => s.accessToken);
+export const useIsLoading          = () => useAuthStore((s) => s.isLoading);
+export const useHasHydrated        = () => useAuthStore((s) => s._hasHydrated);
+export const useUserRole           = () => useAuthStore((s) => s.user?.role);
+export const useUserName           = () => useAuthStore((s) => s.user?.name);
+export const useAuthActions        = () => useAuthStore((s) => ({
+  setAuth: s.setAuth,
+  logout: s.logout,
+  updateUser: s.updateUser,
+  setLoading: s.setLoading,
+}));

@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import api from "@/services/api";
 import toast from "react-hot-toast";
+import { Crown, Lock, Trophy, Award } from "lucide-react";
 
 interface AchievementItem {
   name: string; description: string; icon: string;
@@ -82,7 +83,10 @@ export default function AchievementsPage() {
                   <div className={`w-14 h-14 rounded-3xl flex items-center justify-center text-3xl flex-shrink-0 ${
                     ach.unlocked ? "bg-amber-50" : "bg-[#f0f6f8] dark:bg-[#1e2a3a]"
                   }`}>
-                    {ach.unlocked ? ach.icon : "🔒"}
+                    {ach.unlocked
+                      ? <span className="text-3xl leading-none">{ach.icon}</span>
+                      : <Lock className="w-6 h-6 text-[#9ca3af]" />
+                    }
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className={`font-bold text-sm ${ach.unlocked ? "text-[#111827] dark:text-slate-100" : "text-[#9ca3af] dark:text-slate-500"}`}>{ach.name}</p>
@@ -102,7 +106,11 @@ export default function AchievementsPage() {
         {data?.earned === data?.total && (data?.total || 0) > 0 && (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
             className="rounded-3xl bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200 p-8 text-center">
-            <p className="text-5xl mb-3">👑</p>
+          <div className="flex justify-center mb-3">
+            <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
+              <Crown className="w-8 h-8 text-amber-500" />
+            </div>
+          </div>
             <p className="font-bold text-lg text-amber-600">Semua Achievement Terbuka!</p>
             <p className="text-sm text-amber-500 mt-1">Kamu adalah master keuangan SAVERA!</p>
           </motion.div>

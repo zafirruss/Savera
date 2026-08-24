@@ -13,7 +13,7 @@ export default function NotificationBell() {
     if (!isAuthenticated) return;
     const fetchCount = () => notificationService.getAll({ limit: 1, unreadOnly: "true" }).then(r => setUnreadCount(r.data.data.unreadCount || 0)).catch(() => {});
     fetchCount();
-    const interval = setInterval(fetchCount, 60000);
+    const interval = setInterval(fetchCount, 5 * 60 * 1000); // poll setiap 5 menit
     return () => clearInterval(interval);
   }, [isAuthenticated]);
 

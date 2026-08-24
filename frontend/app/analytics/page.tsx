@@ -24,6 +24,7 @@ export default function AnalyticsPage() {
   const { data: daily }      = useDailyChart();
   const { data: insights }   = useSmartInsights();
   const { monthName, year }  = getCurrentMonth();
+  const totalCatExpense = categories.reduce((s, c) => s + c.value, 0);
 
   const handleExport = async (format: "xlsx" | "csv") => {
     try {
@@ -102,7 +103,6 @@ export default function AnalyticsPage() {
                 </thead>
                 <tbody className="divide-y divide-[#f0f6f8] dark:divide-[#2a3a4e]">
                   {categories.slice(0, 6).map((cat, i) => {
-                    const totalCatExpense = categories.reduce((s, c) => s + c.value, 0);
                     const pct = totalCatExpense > 0 ? Math.round((cat.value / totalCatExpense) * 100) : 0;
                     const isHigh = pct >= 30;
                     return (
@@ -127,8 +127,8 @@ export default function AnalyticsPage() {
                         </td>
                       </motion.tr>
                     );
-                  })}
-                </tbody>
+                   })}
+                 </tbody>
               </table>
             )}
           </div>

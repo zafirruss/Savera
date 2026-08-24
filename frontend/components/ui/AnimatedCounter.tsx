@@ -1,6 +1,17 @@
 "use client";
-import { useEffect, useRef } from "react";
-import { useInView, animate } from "framer-motion";
+import { useEffect, useRef, useMemo } from "react";
+
+/**
+ * Easing: easeOutExpo — smooth tanpa framer-motion.
+ */
+function easeOutExpo(t: number): number {
+  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+}
+
+/** Format number ke string dengan formatter atau default toLocaleString */
+function formatValue(v: number, formatter?: (v: number) => string, prefix = "", suffix = ""): string {
+  return prefix + (formatter ? formatter(v) : Math.round(v).toLocaleString("id-ID")) + suffix;
+}
 
 interface AnimatedCounterProps {
   value: number;
@@ -12,97 +23,157 @@ interface AnimatedCounterProps {
 }
 
 /**
- * Animates a number from 0 to `value` when it enters the viewport.
- * Accepts an optional custom `formatter` — if not provided, uses plain number.
+ * AnimatedCounter — animasi hanya sekali saat pertama masuk viewport.
+ * Pada refresh berikutnya, langsung tampilkan nilai akhir tanpa animasi
+ * dari 0 supaya saldo tidak terkesan "berubah" saat refresh.
  */
 export function AnimatedCounter({
   value,
-  duration = 1.2,
+  duration = 1000,
   prefix = "",
   suffix = "",
   formatter,
   className = "",
 }: AnimatedCounterProps) {
-  const ref  = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "0px 0px -40px 0px" });
+  const ref       = useRef<HTMLSpanElement>(null);
+  const rafRef    = useRef<number>(0);
+  const hasRun    = useRef(false);
+  const prevValue = useRef<number | null>(null);
+
+  // Formatter yang stabil — tidak dibuat ulang tiap render
+  const fmt = useMemo(() => formatter, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!inView || !ref.current) return;
     const el = ref.current;
+    if (!el || value === undefined) return;
 
-    const controls = animate(0, value, {
-      duration,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate(v) {
-        el.textContent = prefix + (formatter ? formatter(v) : Math.round(v).toLocaleString("id-ID")) + suffix;
+    // Jika value tidak berubah dari sebelumnya, jangan re-animasi
+    if (prevValue.current === value) return;
+
+    const from = prevValue.current ?? 0; // mulai dari nilai sebelumnya, bukan 0
+    prevValue.current = value;
+
+    // Jika ini bukan pertama kali (hasRun sudah true) dan selisih kecil
+    // (mis: hanya update dari cache), langsung set tanpa animasi
+    if (hasRun.current && Math.abs(value - from) < 1) {
+      el.textContent = formatValue(value, fmt, prefix, suffix);
+      return;
+    }
+
+    // Batalkan animasi sebelumnya jika masih jalan
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+
+    // Jika sudah pernah animasi sebelumnya, tampilkan langsung (refresh scenario)
+    // hanya animasikan saat pertama kali masuk viewport
+    if (hasRun.current) {
+      el.textContent = formatValue(value, fmt, prefix, suffix);
+      return;
+    }
+
+    // Pertama kali: gunakan IntersectionObserver
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || hasRun.current) return;
+        hasRun.current = true;
+        observer.disconnect();
+
+        const start = performance.now();
+
+        const tick = (now: number) => {
+          const elapsed  = now - start;
+          const progress = Math.min(elapsed / duration, 1);
+          const eased    = easeOutExpo(progress);
+          const current  = from + eased * (value - from);
+
+          el.textContent = formatValue(current, fmt, prefix, suffix);
+
+          if (progress < 1) {
+            rafRef.current = requestAnimationFrame(tick);
+          } else {
+            // Pastikan nilai akhir tepat (tidak ada floating point error)
+            el.textContent = formatValue(value, fmt, prefix, suffix);
+          }
+        };
+
+        rafRef.current = requestAnimationFrame(tick);
       },
-    });
-    return () => controls.stop();
-  }, [inView, value, duration, prefix, suffix, formatter]);
+      { threshold: 0.1, rootMargin: "0px 0px -20px 0px" }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [value]); // eslint-disable-line
+
+  // Render awal: tampilkan nilai final langsung (bukan 0)
+  // sehingga saat SSR/hydration tidak ada flash ke "0"
+  const initialDisplay = formatValue(value || 0, formatter, prefix, suffix);
 
   return (
     <span ref={ref} className={className}>
-      {prefix}{formatter ? formatter(0) : "0"}{suffix}
+      {initialDisplay}
     </span>
   );
 }
 
 /**
- * Pre-configured counter for Rupiah currency.
- * Animates from Rp 0 to the target value.
+ * Pre-configured counter untuk Rupiah singkat (Rp 1,2 jt).
  */
 export function CurrencyCounter({
   value,
   className = "",
-  duration = 1.2,
+  duration = 1000,
 }: {
   value: number;
   className?: string;
   duration?: number;
 }) {
+  const formatter = useMemo(() => (v: number) => {
+    const n = Math.round(v);
+    if (n >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)} jt`;
+    if (n >= 1_000)     return `Rp ${(n / 1_000).toFixed(0)} rb`;
+    return `Rp ${n.toLocaleString("id-ID")}`;
+  }, []);
+
   return (
     <AnimatedCounter
       value={value}
       duration={duration}
-      formatter={(v) => {
-        // Round to nearest integer and format
-        const n = Math.round(v);
-        if (n >= 1_000_000) {
-          return `Rp ${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)} jt`;
-        }
-        if (n >= 1_000) {
-          return `Rp ${(n / 1_000).toFixed(0)} rb`;
-        }
-        return `Rp ${n.toLocaleString("id-ID")}`;
-      }}
+      formatter={formatter}
       className={className}
     />
   );
 }
 
 /**
- * Full currency counter (Rp 1.250.000 format — no abbreviation)
+ * Full currency counter (Rp 1.250.000 — tanpa singkatan).
  */
 export function FullCurrencyCounter({
   value,
   className = "",
-  duration = 1.4,
+  duration = 1000,
 }: {
   value: number;
   className?: string;
   duration?: number;
 }) {
+  // Buat satu instance Intl.NumberFormat yang di-share via useMemo
+  const fmt = useMemo(() => new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }), []);
+
+  const formatter = useMemo(() => (v: number) => fmt.format(Math.round(v)), [fmt]);
+
   return (
     <AnimatedCounter
       value={value}
       duration={duration}
-      formatter={(v) =>
-        new Intl.NumberFormat("id-ID", {
-          style: "currency",
-          currency: "IDR",
-          maximumFractionDigits: 0,
-        }).format(Math.round(v))
-      }
+      formatter={formatter}
       className={className}
     />
   );

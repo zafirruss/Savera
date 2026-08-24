@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { savingGoalService } from '@/services/savingGoal.service';
 import { SavingGoal } from '@/types';
+import { useDataRefreshStore } from '@/store/dataRefreshStore';
 
 export function useSavingGoals() {
   const [goals, setGoals] = useState<SavingGoal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const lastRefreshedAt = useDataRefreshStore((s) => s.lastRefreshedAt);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -21,5 +23,7 @@ export function useSavingGoals() {
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { if (lastRefreshedAt === 0) return; fetchData(); }, [lastRefreshedAt]); // eslint-disable-line
   return { goals, loading, error, refetch: fetchData };
 }
+

@@ -10,7 +10,7 @@ import { PageLoadingSkeleton } from "@/components/ui/Skeleton";
 import { useSavingGoals } from "@/hooks/useSavingGoals";
 import { savingGoalService } from "@/services/savingGoal.service";
 import { formatCurrency } from "@/lib/utils";
-import { PiggyBank, Plus, Target, TrendingUp, CheckCircle, Calendar, MoreHorizontal, PartyPopper } from "lucide-react";
+import { PiggyBank, Plus, Target, TrendingUp, CheckCircle, Calendar, MoreHorizontal, PartyPopper, Trophy } from "lucide-react";
 import toast from "react-hot-toast";
 
 export default function SavingsPage() {
@@ -149,7 +149,10 @@ export default function SavingsPage() {
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center">
                         <span className="text-xs font-bold" style={{ color }}>{pct.toFixed(0)}%</span>
-                        <span className="text-[10px]">{goal.isCompleted ? "🎉" : "🎯"}</span>
+                        {goal.isCompleted
+                          ? <CheckCircle className="w-3 h-3" style={{ color: "#10B981" }} />
+                          : <Target className="w-3 h-3" style={{ color }} />
+                        }
                       </div>
                     </div>
                     <p className="text-[10px] font-semibold text-[#374151] dark:text-slate-300 text-center leading-tight">{goal.name}</p>
@@ -290,7 +293,7 @@ export default function SavingsPage() {
             min={new Date().toISOString().split("T")[0]} />
           <div className="flex gap-3">
             <Button type="button" variant="secondary" onClick={() => setCreateModal(false)} className="flex-1 rounded-2xl">Batal</Button>
-            <Button type="submit" loading={saving} className="flex-1 rounded-2xl">Buat Target 🎯</Button>
+            <Button type="submit" loading={saving} className="flex-1 rounded-2xl flex items-center gap-2"><Target className="w-4 h-4" />Buat Target</Button>
           </div>
         </form>
       </Modal>

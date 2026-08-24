@@ -1,6 +1,5 @@
 "use client";
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { TransactionSkeleton } from "@/components/ui/Skeleton";
 import TransactionForm from "@/components/forms/TransactionForm";
 import { useTransactions } from "@/hooks/useTransactions";
+import { useDataRefreshStore } from "@/store/dataRefreshStore";
 import { exportService } from "@/services/export.service";
 import { transactionService } from "@/services/transaction.service";
 import { formatCurrency, formatDateShort, CATEGORY_LABELS } from "@/lib/utils";
@@ -34,6 +34,7 @@ export default function TransactionsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   const { transactions, total, totalPages, loading, refetch } = useTransactions({ ...filters, page, limit: 20 } as any);
+  const triggerRefresh = useDataRefreshStore((s) => s.triggerRefresh);
 
   const filtered = transactions
     .filter(tx => {
@@ -53,7 +54,12 @@ export default function TransactionsPage() {
   const handleDelete = async () => {
     if (!deleteId) return;
     setDeleting(true);
-    try { await transactionService.delete(deleteId); toast.success("Transaksi berhasil dihapus"); refetch(); }
+    try {
+      await transactionService.delete(deleteId);
+      toast.success("Transaksi berhasil dihapus");
+      triggerRefresh(); // update semua halaman
+      refetch();
+    }
     catch { toast.error("Gagal menghapus transaksi"); }
     finally { setDeleting(false); setDeleteId(null); }
   };
@@ -169,9 +175,8 @@ export default function TransactionsPage() {
                   : (CATEGORY_LABELS[tx.category || ""] || tx.customCategory || "Pengeluaran");
 
                 return (
-                  <motion.div key={tx.id}
-                    initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.02 }}
-                    className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#f9fafb] transition-colors group">
+                <div key={tx.id}
+                    className="flex items-center gap-3 px-5 py-3.5 hover:bg-[#f9fafb] dark:hover:bg-[#1e2a3a] transition-colors group animate-fade-in">
                     {/* Icon */}
                     <div className="flex-shrink-0">
                       {isIncome
@@ -202,7 +207,7 @@ export default function TransactionsPage() {
                       className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-xl flex items-center justify-center text-[#FF1717] hover:bg-red-50 transition-all ml-1 flex-shrink-0 text-sm font-bold">
                       ×
                     </button>
-                  </motion.div>
+                </div>
                 );
               })}
             </div>

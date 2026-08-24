@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { transactionService } from "@/services/transaction.service";
+import { useDataRefreshStore } from "@/store/dataRefreshStore";
 import { CATEGORY_LABELS, CATEGORY_COLORS, formatCurrency } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { ChevronDown } from "lucide-react";
@@ -21,12 +22,12 @@ export default function TransactionForm({ type, onSuccess, onCancel }: Props) {
     amount: "", category: "", customCategory: "",
     source: "", note: "", transactionDate: new Date().toISOString().split("T")[0],
   });
+  const triggerRefresh = useDataRefreshStore((s) => s.triggerRefresh);
 
   const isIncome     = type === "INCOME";
   const parsedAmount = parseFloat(form.amount.replace(/\./g, "").replace(",", ".")) || 0;
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Allow only digits
     const raw = e.target.value.replace(/\D/g, "");
     setForm(p => ({ ...p, amount: raw }));
   };
@@ -47,6 +48,8 @@ export default function TransactionForm({ type, onSuccess, onCancel }: Props) {
         transactionDate: form.transactionDate,
       });
       toast.success(isIncome ? "Pemasukan berhasil dicatat!" : "Pengeluaran berhasil dicatat!");
+      // Trigger global refresh — semua halaman yang listen akan auto-refresh
+      triggerRefresh();
       onSuccess();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Gagal menyimpan transaksi");
