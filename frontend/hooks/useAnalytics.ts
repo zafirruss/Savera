@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { analyticsService } from '@/services/analytics.service';
 import { DashboardAnalytics } from '@/types';
 import { useDataRefreshStore } from '@/store/dataRefreshStore';
+import { useAuthStore } from '@/store/authStore';
 
 /* ── Module-level cache — bertahan selama sesi browser ── */
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 menit
@@ -30,8 +31,10 @@ export function useDashboardAnalytics() {
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState<string | null>(null);
   const lastRefreshedAt       = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated       = useAuthStore((s) => s.isAuthenticated);
 
   const fetchData = useCallback(async (force = false) => {
+    if (!isAuthenticated) { setLoading(false); return; }
     if (!force && isFresh(dashboardCache.current)) {
       setData(dashboardCache.current.data);
       setLoading(false);
@@ -51,7 +54,7 @@ export function useDashboardAnalytics() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   // Fetch awal
   useEffect(() => { fetchData(); }, [fetchData]);
@@ -70,9 +73,11 @@ export function useMonthlyChart(year?: number) {
   const [data, setData]       = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const lastRefreshedAt       = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated       = useAuthStore((s) => s.isAuthenticated);
   const key = `monthly-${year ?? 'cur'}`;
 
   const fetchData = useCallback(async (force = false) => {
+    if (!isAuthenticated) { setLoading(false); return; }
     const cached = monthlyCache.get(key);
     if (!force && isFresh(cached)) { setData(cached.data); setLoading(false); return; }
     if (force) monthlyCache.delete(key);
@@ -84,7 +89,7 @@ export function useMonthlyChart(year?: number) {
       setData(result);
     } catch { setData([]); }
     finally { setLoading(false); }
-  }, [key, year]);
+  }, [key, year, isAuthenticated]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { if (lastRefreshedAt === 0) return; fetchData(true); }, [lastRefreshedAt]); // eslint-disable-line
@@ -96,9 +101,11 @@ export function useCategoryChart(month?: number, year?: number) {
   const [data, setData]       = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const lastRefreshedAt       = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated       = useAuthStore((s) => s.isAuthenticated);
   const key = `category-${month ?? 'cur'}-${year ?? 'cur'}`;
 
   const fetchData = useCallback(async (force = false) => {
+    if (!isAuthenticated) { setLoading(false); return; }
     const cached = categoryCache.get(key);
     if (!force && isFresh(cached)) { setData(cached.data); setLoading(false); return; }
     if (force) categoryCache.delete(key);
@@ -110,7 +117,7 @@ export function useCategoryChart(month?: number, year?: number) {
       setData(result);
     } catch { setData([]); }
     finally { setLoading(false); }
-  }, [key, month, year]);
+  }, [key, month, year, isAuthenticated]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { if (lastRefreshedAt === 0) return; fetchData(true); }, [lastRefreshedAt]); // eslint-disable-line
@@ -122,15 +129,17 @@ export function useDailyChart(month?: number, year?: number) {
   const [data, setData]       = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const lastRefreshedAt       = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated       = useAuthStore((s) => s.isAuthenticated);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthenticated) { setLoading(false); return; }
     setLoading(true);
     try {
       const r = await analyticsService.getDaily(month, year);
       setData(r.data.data);
     } catch { setData([]); }
     finally { setLoading(false); }
-  }, [month, year]);
+  }, [month, year, isAuthenticated]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { if (lastRefreshedAt === 0) return; fetchData(); }, [lastRefreshedAt]); // eslint-disable-line
@@ -142,15 +151,17 @@ export function useSmartInsights() {
   const [data, setData]       = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const lastRefreshedAt       = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated       = useAuthStore((s) => s.isAuthenticated);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthenticated) { setLoading(false); return; }
     setLoading(true);
     try {
       const r = await analyticsService.getInsights();
       setData(r.data.data);
     } catch { setData(null); }
     finally { setLoading(false); }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { if (lastRefreshedAt === 0) return; fetchData(); }, [lastRefreshedAt]); // eslint-disable-line

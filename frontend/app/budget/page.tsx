@@ -10,6 +10,7 @@ import { formatCurrency, CATEGORY_LABELS, getCurrentMonth } from "@/lib/utils";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { Edit2, TrendingDown, Wallet, PieChart, Lightbulb } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAuthStore } from "@/store/authStore";
 
 const ALL_CATEGORIES = Object.keys(CATEGORY_LABELS).filter(c => c !== "LAINNYA");
 
@@ -23,8 +24,10 @@ export default function BudgetPage() {
   const [amount, setAmount]         = useState("");
   const [saving, setSaving]         = useState(false);
   const { month, year, monthName }  = getCurrentMonth();
+  const isAuthenticated             = useAuthStore((s) => s.isAuthenticated);
 
   const loadData = useCallback(async () => {
+    if (!isAuthenticated) { setLoading(false); return; }
     setLoading(true);
     try {
       const [budgetRes, txRes] = await Promise.all([
@@ -42,7 +45,7 @@ export default function BudgetPage() {
       setSpendingMap(spending);
     } catch { toast.error("Gagal memuat data budget"); }
     finally { setLoading(false); }
-  }, [month, year]);
+  }, [month, year, isAuthenticated]);
 
   useEffect(() => { loadData(); }, [loadData]);
 

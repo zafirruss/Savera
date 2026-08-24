@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { transactionService } from '@/services/transaction.service';
 import { Transaction } from '@/types';
 import { useDataRefreshStore } from '@/store/dataRefreshStore';
+import { useAuthStore } from '@/store/authStore';
 
 interface UseTransactionsOptions {
   type?: string;
@@ -19,8 +20,10 @@ export function useTransactions(options: UseTransactionsOptions = {}) {
   const [loading, setLoading]           = useState(true);
   const [error, setError]               = useState<string | null>(null);
   const lastRefreshedAt                 = useDataRefreshStore((s) => s.lastRefreshedAt);
+  const isAuthenticated                 = useAuthStore((s) => s.isAuthenticated);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthenticated) { setLoading(false); return; }
     setLoading(true);
     setError(null);
     try {
@@ -41,7 +44,7 @@ export function useTransactions(options: UseTransactionsOptions = {}) {
     } finally {
       setLoading(false);
     }
-  }, [JSON.stringify(options)]); // eslint-disable-line
+  }, [JSON.stringify(options), isAuthenticated]); // eslint-disable-line
 
   // Fetch awal dan ketika options berubah
   useEffect(() => { fetchData(); }, [fetchData]);

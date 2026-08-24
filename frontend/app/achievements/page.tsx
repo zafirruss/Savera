@@ -5,6 +5,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import api from "@/services/api";
 import toast from "react-hot-toast";
 import { Crown, Lock, Trophy, Award } from "lucide-react";
+import { useAuthStore } from "@/store/authStore";
 
 interface AchievementItem {
   name: string; description: string; icon: string;
@@ -16,8 +17,10 @@ export default function AchievementsPage() {
   const [data, setData] = useState<{ achievements: AchievementItem[]; earned: number; total: number; newlyUnlocked: any[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   useEffect(() => {
+    if (!isAuthenticated) { setLoading(false); return; }
     api.get("/achievements")
       .then(r => {
         setData(r.data.data);
@@ -27,7 +30,7 @@ export default function AchievementsPage() {
       })
       .catch(() => { toast.error("Gagal memuat achievement"); setError(true); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [isAuthenticated]);
 
   const pct = data ? Math.round((data.earned / data.total) * 100) : 0;
 
