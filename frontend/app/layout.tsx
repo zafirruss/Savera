@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
-import { Toaster } from "react-hot-toast";
+import ClientToaster from "@/components/layout/ClientToaster";
 import ScrollToTop from "@/components/layout/ScrollToTop";
 
 export const metadata: Metadata = {
@@ -68,22 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           <ScrollToTop />
           {children}
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              duration: 4000,
-              className: "!rounded-2xl !text-sm !font-medium !shadow-card-lg",
-              success: {
-                iconTheme: { primary: "#6F93A1", secondary: "white" },
-                style: { background: "white", color: "#111827", border: "1px solid #e2ecf0" },
-              },
-              error: {
-                iconTheme: { primary: "#FF1717", secondary: "white" },
-                style: { background: "white", color: "#111827", border: "1px solid #fee2e2" },
-              },
-              style: { background: "white", color: "#111827", border: "1px solid #e2ecf0", borderRadius: "16px", fontSize: "13px" },
-            }}
-          />
+          <ClientToaster />
         </ThemeProvider>
       </body>
     </html>
