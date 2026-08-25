@@ -7,7 +7,7 @@ import PasswordStrength from "@/components/ui/PasswordStrength";
 import { useAuthStore } from "@/store/authStore";
 import { userService } from "@/services/user.service";
 import { walletService } from "@/services/wallet.service";
-import { User, Lock, Wallet, Shield, Eye, EyeOff, Check } from "lucide-react";
+import { User, Lock, Wallet, Shield, Eye, EyeOff, Check, Copy, Hash } from "lucide-react";
 import toast from "react-hot-toast";
 
 type Tab = "profile" | "wallet" | "password" | "security";
@@ -40,13 +40,21 @@ export default function SettingsPage() {
 
   const passMatch = passForm.confirmPassword ? passForm.newPassword === passForm.confirmPassword : true;
 
+  const studentCode = user?.student?.studentCode;
+
+  const handleCopyCode = () => {
+    if (!studentCode) return;
+    navigator.clipboard.writeText(studentCode);
+    toast.success("Kode berhasil disalin");
+  };
+
   const handleProfileSave = async () => {
     if (!profileForm.name.trim()) { toast.error("Nama tidak boleh kosong"); return; }
     setSaving(true);
     try {
       const res = await userService.updateProfile(profileForm);
       updateUser(res.data.data);
-      toast.success("Profil berhasil diperbarui! ✅");
+      toast.success("Profil berhasil diperbarui");
     } catch (err: any) { toast.error(err.response?.data?.message || "Gagal memperbarui profil"); }
     finally { setSaving(false); }
   };
@@ -60,7 +68,7 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       await walletService.updateSettings(data);
-      toast.success("Pengaturan wallet berhasil disimpan! ✅");
+      toast.success("Pengaturan wallet berhasil disimpan");
       setWalletForm({ dailyBudget: "", monthlyBudget: "", monthlyAllowance: "" });
     } catch (err: any) { toast.error(err.response?.data?.message || "Gagal menyimpan"); }
     finally { setSaving(false); }
@@ -73,7 +81,7 @@ export default function SettingsPage() {
     setSaving(true);
     try {
       await userService.changePassword({ currentPassword: passForm.currentPassword, newPassword: passForm.newPassword });
-      toast.success("Password berhasil diubah! ✅");
+      toast.success("Password berhasil diubah");
       setPassForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (err: any) { toast.error(err.response?.data?.message || "Gagal mengubah password"); }
     finally { setSaving(false); }
@@ -124,6 +132,29 @@ export default function SettingsPage() {
                 </span>
               </div>
             </div>
+
+            {/* Student ID Card — hanya tampil untuk role STUDENT */}
+            {user?.role === "STUDENT" && studentCode && (
+              <div className="flex items-center justify-between bg-gradient-to-br from-[#f0f6f8] to-[#e8f4f7] dark:from-[#1e2a3a] dark:to-[#162030] border border-[#daeaf0] dark:border-[#2a3a4e] rounded-2xl px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#6F93A1]/15 flex items-center justify-center">
+                    <Hash className="w-4 h-4 text-[#6F93A1]" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#9ca3af] dark:text-slate-500 font-medium">ID Mahasiswa SAVERA</p>
+                    <p className="text-base font-bold text-[#111827] dark:text-slate-100 tracking-widest">{studentCode}</p>
+                    <p className="text-[10px] text-[#9ca3af] dark:text-slate-500 mt-0.5">Bagikan kode ini ke orang tua untuk terhubung</p>
+                  </div>
+                </div>
+                <button
+                  onClick={handleCopyCode}
+                  className="w-9 h-9 rounded-xl bg-white dark:bg-[#16202e] border border-[#e2ecf0] dark:border-[#2a3a4e] flex items-center justify-center text-[#6F93A1] hover:bg-[#daeaf0] dark:hover:bg-[#1e2a3a] transition-colors shadow-sm"
+                  title="Salin kode"
+                >
+                  <Copy className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             <div className="space-y-4">
               <div><label className={labelClass}>Nama Lengkap</label><input className={inputClass} value={profileForm.name} onChange={e => setProfileForm(p => ({ ...p, name: e.target.value }))} /></div>
@@ -208,9 +239,9 @@ export default function SettingsPage() {
             <p className="font-bold text-[#111827] dark:text-slate-100">Keamanan Akun</p>
             <div className="space-y-3">
               {[
-                { label: "Email Terverifikasi",        value: user?.isEmailVerified ? "✅ Terverifikasi" : "❌ Belum", ok: user?.isEmailVerified },
-                { label: "Nomor HP Terverifikasi",     value: user?.isPhoneVerified ? "✅ Terverifikasi" : "❌ Belum", ok: user?.isPhoneVerified },
-                { label: "Autentikasi Dua Faktor",     value: "🔓 Segera hadir", ok: false },
+                { label: "Email Terverifikasi",    value: user?.isEmailVerified ? "Terverifikasi" : "Belum terverifikasi", ok: user?.isEmailVerified },
+                { label: "Nomor HP Terverifikasi", value: user?.isPhoneVerified ? "Terverifikasi" : "Belum terverifikasi", ok: user?.isPhoneVerified },
+                { label: "Autentikasi Dua Faktor", value: "Segera hadir", ok: false },
               ].map(item => (
                 <div key={item.label} className="flex items-center justify-between p-4 rounded-2xl bg-[#f0f6f8] dark:bg-[#1e2a3a]">
                   <p className="text-sm font-medium text-[#374151] dark:text-slate-300">{item.label}</p>
@@ -219,7 +250,7 @@ export default function SettingsPage() {
               ))}
             </div>
             <div className="p-4 rounded-2xl bg-gradient-to-br from-[#f0f6f8] to-[#e8f4f7] border border-[#daeaf0]">
-              <p className="text-xs font-semibold text-[#6F93A1] mb-1">💡 Tips Keamanan</p>
+              <p className="text-xs font-semibold text-[#6F93A1] mb-1">Tips Keamanan</p>
               <p className="text-xs text-[#4A7B8C] leading-relaxed">Gunakan password yang kuat dan unik. Jangan bagikan akses SAVERA ke orang lain.</p>
             </div>
           </motion.div>

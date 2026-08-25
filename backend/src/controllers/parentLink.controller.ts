@@ -5,6 +5,102 @@ import { successResponse, errorResponse } from '../utils/response';
 import crypto from 'crypto';
 
 /**
+ * GET /api/parent/find-student/:code
+ * Orang tua mencari mahasiswa berdasarkan kode unik (SVR-XXXXX)
+ */
+export const findStudentByCode = async (req: AuthRequest, res: Response) => {
+  try {
+    const { code } = req.params;
+    if (!code) return errorResponse(res, 'Kode mahasiswa wajib diisi', 400);
+
+    const student = await prisma.student.findUnique({
+      where: { studentCode: code.toUpperCase() },
+      include: {
+        user: { select: { id: true, name: true, university: true, city: true, avatar: true } }
+      }
+    });
+
+    if (!student) return errorResponse(res, 'Mahasiswa dengan kode tersebut tidak ditemukan', 404);
+
+    // Kembalikan info terbatas saja (tanpa data finansial)
+    return successResponse(res, {
+      studentId: student.id,
+      studentCode: student.studentCode,
+      name: student.user.name,
+      university: student.user.university || null,
+      city: student.user.city || null,
+      avatar: student.user.avatar || null,
+    }, 'Mahasiswa ditemukan');
+  } catch (error: any) {
+    return errorResponse(res, error.message, 500);
+  }
+};
+
+/**
+ * POST /api/parent/request-link-by-code
+ * Orang tua mengirim permintaan pemantauan via kode mahasiswa
+ */
+export const requestLinkByCode = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user!.userId;
+    const { studentCode, message } = req.body;
+
+    if (!studentCode) return errorResponse(res, 'Kode mahasiswa wajib diisi', 400);
+
+    const student = await prisma.student.findUnique({
+      where: { studentCode: studentCode.toUpperCase() },
+      include: { user: { select: { id: true, name: true } } }
+    });
+
+    if (!student) return errorResponse(res, 'Mahasiswa dengan kode tersebut tidak ditemukan', 404);
+
+    const parent = await prisma.parent.findUnique({ where: { userId } });
+    if (!parent) return errorResponse(res, 'Profil orang tua tidak ditemukan', 404);
+
+    // Cek apakah sudah terhubung
+    if (student.parentId === parent.id) {
+      return errorResponse(res, 'Anda sudah terhubung dengan mahasiswa ini', 409);
+    }
+
+    // Cek request yang sudah ada
+    const existingRequest = await prisma.parentLinkRequest.findUnique({
+      where: { parentId_studentId: { parentId: parent.id, studentId: student.id } }
+    });
+
+    if (existingRequest) {
+      if (existingRequest.status === 'PENDING') return errorResponse(res, 'Permintaan sudah dikirim dan menunggu persetujuan mahasiswa', 409);
+      if (existingRequest.status === 'APPROVED') return errorResponse(res, 'Anda sudah terhubung dengan mahasiswa ini', 409);
+      // REJECTED — izinkan kirim ulang
+      await prisma.parentLinkRequest.update({
+        where: { id: existingRequest.id },
+        data: { status: 'PENDING', message: message || null, updatedAt: new Date() }
+      });
+    } else {
+      await prisma.parentLinkRequest.create({
+        data: { parentId: parent.id, studentId: student.id, message: message || null }
+      });
+    }
+
+    // Kirim notifikasi ke mahasiswa
+    const parentUser = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    await prisma.notification.create({
+      data: {
+        userId: student.user.id,
+        type: 'LINK_REQUEST',
+        title: 'Permintaan Pemantauan Orang Tua',
+        message: `${parentUser?.name || 'Seseorang'} mengklaim sebagai orang tua Anda dan ingin memantau keuangan Anda. Silakan setujui atau tolak permintaan ini di halaman notifikasi.`,
+        data: { parentId: parent.id, parentName: parentUser?.name }
+      }
+    });
+
+    return successResponse(res, null, 'Permintaan berhasil dikirim. Menunggu persetujuan mahasiswa.');
+  } catch (error: any) {
+    console.error('requestLinkByCode error:', error);
+    return errorResponse(res, error.message, 500);
+  }
+};
+
+/**
  * POST /api/parent/request-link
  * Orang tua mengirim permintaan untuk memantau mahasiswa berdasarkan email
  */

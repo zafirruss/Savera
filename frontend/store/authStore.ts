@@ -16,7 +16,7 @@ export interface User {
   timezone?: string;
   subscriptionPlan?: 'FREE' | 'PRO';
   subscriptionExpiry?: string;
-  student?: { id: string; wallet?: { balance: number; dailyBudget: number; monthlyBudget: number; monthlyAllowance: number } };
+  student?: { id: string; studentCode?: string; wallet?: { balance: number; dailyBudget: number; monthlyBudget: number; monthlyAllowance: number } };
   parent?: { id: string };
 }
 

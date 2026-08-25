@@ -9,6 +9,18 @@ function excludePassword(user: any) {
   return rest;
 }
 
+/** Generate unique student code format SVR-XXXXX */
+async function generateStudentCode(): Promise<string> {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const suffix = Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    const code = `SVR-${suffix}`;
+    const exists = await prisma.student.findUnique({ where: { studentCode: code } });
+    if (!exists) return code;
+  }
+  throw new Error('Gagal generate student code unik');
+}
+
 export const register = async (req: Request, res: Response) => {
   try {
     const { name, email, phone, password, role = 'STUDENT', university, city, parentName, parentEmail, parentPhone } = req.body;
@@ -20,12 +32,15 @@ export const register = async (req: Request, res: Response) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    // Pre-generate student code jika role STUDENT
+    const studentCode = role === 'STUDENT' ? await generateStudentCode() : undefined;
+
     const user = await prisma.user.create({
       data: {
         name, email, phone: phone || null, password: hashedPassword,
         role: role as any, university, city,
         ...(role === 'STUDENT' && {
-          student: { create: { wallet: { create: { balance: 0, monthlyAllowance: 0, dailyBudget: 0, monthlyBudget: 0 } } } }
+          student: { create: { studentCode, wallet: { create: { balance: 0, monthlyAllowance: 0, dailyBudget: 0, monthlyBudget: 0 } } } }
         }),
         ...(role === 'PARENT' && { parent: { create: {} } })
       },
@@ -61,7 +76,6 @@ export const register = async (req: Request, res: Response) => {
             data: { parentId: parent.id }
           });
           
-          // Create Notification for Parent
           if (isNewParent) {
             await prisma.notification.create({
               data: {

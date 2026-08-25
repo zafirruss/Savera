@@ -7,11 +7,14 @@ import { parentService } from "@/services/parent.service";
 import { useTranslation } from "@/lib/i18n";
 import { formatCurrency, formatDateShort, CATEGORY_LABELS } from "@/lib/utils";
 import { CategoryIcon, IncomeIcon } from "@/components/ui/CategoryIcon";
-import { MoreHorizontal, Users, ShieldAlert, Plus, Mail, X, Clock, CheckCircle, XCircle } from "lucide-react";
+import {
+  MoreHorizontal, Users, ShieldAlert, Plus, Search, X,
+  Clock, CheckCircle, XCircle, MapPin, Building2, Hash, UserCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import toast from "react-hot-toast";
 import axios from "axios";
+import { useAuthStore } from "@/store/authStore";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -19,15 +22,21 @@ export default function ParentPage() {
   const { t } = useTranslation();
   useEffect(() => { document.title = `${t.parent.title} | SAVERA`; }, [t]);
 
+  const { accessToken } = useAuthStore();
+
   const [students, setStudents]           = useState<any[]>([]);
   const [selected, setSelected]           = useState<any | null>(null);
   const [selectedData, setSelectedData]   = useState<any | null>(null);
   const [loading, setLoading]             = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [showAddChild, setShowAddChild]   = useState(false);
-  const [childEmail, setChildEmail]       = useState("");
+  const [showFindChild, setShowFindChild] = useState(false);
+  const [searchCode, setSearchCode]       = useState("");
+  const [searching, setSearching]         = useState(false);
+  const [foundStudent, setFoundStudent]   = useState<any | null>(null);
   const [sending, setSending]             = useState(false);
   const [sentRequests, setSentRequests]   = useState<any[]>([]);
+
+  const authHeaders = () => ({ headers: { Authorization: `Bearer ${accessToken}` } });
 
   const fetchStudents = () =>
     parentService.getStudents()
@@ -38,12 +47,10 @@ export default function ParentPage() {
       })
       .catch(() => toast.error("Gagal memuat data"));
 
-  const fetchSentRequests = () => {
-    const token = localStorage.getItem("savera_access_token");
-    return axios.get(`${API}/parent/link-requests`, { headers: { Authorization: `Bearer ${token}` } })
+  const fetchSentRequests = () =>
+    axios.get(`${API}/parent/link-requests`, authHeaders())
       .then(r => setSentRequests(r.data.data || []))
       .catch(() => {});
-  };
 
   useEffect(() => {
     Promise.all([fetchStudents(), fetchSentRequests()]).finally(() => setLoading(false));
@@ -62,23 +69,43 @@ export default function ParentPage() {
     }
   };
 
-  const handleSendRequest = async () => {
-    if (!childEmail.trim()) return toast.error("Email mahasiswa wajib diisi");
+  const handleSearch = async () => {
+    const code = searchCode.trim().toUpperCase();
+    if (!code) return toast.error("Masukkan kode mahasiswa");
+    if (!/^SVR-[A-Z0-9]{5}$/.test(code)) return toast.error("Format kode tidak valid. Contoh: SVR-AB3CD");
+    setSearching(true);
+    setFoundStudent(null);
+    try {
+      const res = await axios.get(`${API}/parent/find-student/${code}`, authHeaders());
+      setFoundStudent(res.data.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Mahasiswa tidak ditemukan");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleConfirmChild = async () => {
+    if (!foundStudent) return;
     setSending(true);
     try {
-      const token = localStorage.getItem("savera_access_token");
-      await axios.post(`${API}/parent/request-link`, { studentEmail: childEmail }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      toast.success(t.parent.requestSent);
-      setChildEmail("");
-      setShowAddChild(false);
+      await axios.post(`${API}/parent/request-link-by-code`, { studentCode: foundStudent.studentCode }, authHeaders());
+      toast.success("Permintaan berhasil dikirim. Menunggu persetujuan mahasiswa.");
+      setShowFindChild(false);
+      setSearchCode("");
+      setFoundStudent(null);
       fetchSentRequests();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Gagal mengirim permintaan");
     } finally {
       setSending(false);
     }
+  };
+
+  const handleCloseModal = () => {
+    setShowFindChild(false);
+    setSearchCode("");
+    setFoundStudent(null);
   };
 
   const statusIcon = (status: string) => {
@@ -101,39 +128,96 @@ export default function ParentPage() {
             <h1 className="text-xl font-bold text-[#111827] dark:text-slate-100">{t.parent.title}</h1>
             <p className="text-sm text-[#9ca3af] dark:text-slate-500">{t.parent.subtitle}</p>
           </div>
-          <Button onClick={() => setShowAddChild(true)} className="flex items-center gap-2 rounded-2xl bg-[#6F93A1] hover:bg-[#4A7B8C]">
-            <Plus className="w-4 h-4" /> {t.parent.addChild}
+          <Button onClick={() => setShowFindChild(true)} className="flex items-center gap-2 rounded-2xl bg-[#6F93A1] hover:bg-[#4A7B8C]">
+            <Search className="w-4 h-4" /> Temukan Anak Saya
           </Button>
         </div>
 
-        {/* Add Child Modal */}
+        {/* Modal: Temukan Anak Saya */}
         <AnimatePresence>
-          {showAddChild && (
+          {showFindChild && (
             <>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40"
-                onClick={() => setShowAddChild(false)} />
+                onClick={handleCloseModal} />
               <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
                 className="fixed inset-x-4 top-1/2 -translate-y-1/2 max-w-sm mx-auto z-50 bg-white dark:bg-[#16202e] rounded-3xl border border-[#e2ecf0] dark:border-[#2a3a4e] p-6 shadow-2xl">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold text-[#111827] dark:text-slate-100">{t.parent.addChildTitle}</h3>
-                  <button onClick={() => setShowAddChild(false)} className="w-8 h-8 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#9ca3af] hover:text-[#6F93A1]">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-bold text-[#111827] dark:text-slate-100">Temukan Anak Saya</h3>
+                  <button onClick={handleCloseModal} className="w-8 h-8 rounded-xl bg-[#f0f6f8] dark:bg-[#1e2a3a] flex items-center justify-center text-[#9ca3af] hover:text-[#6F93A1]">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <p className="text-sm text-[#9ca3af] dark:text-slate-500 mb-4">{t.parent.addChildDesc}</p>
-                <Input
-                  type="email"
-                  placeholder={t.parent.childEmail}
-                  value={childEmail}
-                  onChange={e => setChildEmail(e.target.value)}
-                  leftIcon={<Mail className="w-4 h-4" />}
-                  className="mb-3"
-                />
-                <div className="flex gap-2">
-                  <Button variant="secondary" onClick={() => setShowAddChild(false)} className="flex-1 rounded-2xl">{t.common.cancel}</Button>
-                  <Button onClick={handleSendRequest} loading={sending} className="flex-1 rounded-2xl">{t.parent.sendRequest}</Button>
+                <p className="text-sm text-[#9ca3af] dark:text-slate-500 mb-5">
+                  Masukkan Kode ID Mahasiswa yang bisa dilihat anak Anda di menu Pengaturan.
+                </p>
+
+                {/* Search input */}
+                <div className="flex gap-2 mb-4">
+                  <div className="relative flex-1">
+                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2">
+                      <Hash className="w-4 h-4 text-[#9ca3af]" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="SVR-XXXXX"
+                      value={searchCode}
+                      onChange={e => { setSearchCode(e.target.value.toUpperCase()); setFoundStudent(null); }}
+                      onKeyDown={e => e.key === "Enter" && handleSearch()}
+                      maxLength={9}
+                      className="w-full h-11 bg-[#f0f6f8] dark:bg-[#1e2a3a] border border-[#e2ecf0] dark:border-[#2a3a4e] rounded-2xl pl-10 pr-4 text-sm font-mono font-semibold text-[#374151] dark:text-slate-300 placeholder:text-[#9ca3af] outline-none focus:border-[#6F93A1] focus:ring-2 focus:ring-[#6F93A1]/20 transition-all tracking-widest"
+                    />
+                  </div>
+                  <Button onClick={handleSearch} loading={searching} className="rounded-2xl px-5 h-11">
+                    Cari
+                  </Button>
                 </div>
+
+                {/* Result */}
+                <AnimatePresence>
+                  {foundStudent && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                      className="bg-[#f0f6f8] dark:bg-[#1e2a3a] rounded-2xl p-4 mb-4 border border-[#daeaf0] dark:border-[#2a3a4e]"
+                    >
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#6F93A1] to-[#4A7B8C] flex items-center justify-center text-white font-bold text-base">
+                          {foundStudent.name?.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-[#111827] dark:text-slate-100 truncate">{foundStudent.name}</p>
+                          <p className="text-xs font-mono text-[#6F93A1]">{foundStudent.studentCode}</p>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        {foundStudent.university && (
+                          <div className="flex items-center gap-2 text-xs text-[#6b7280] dark:text-slate-400">
+                            <Building2 className="w-3.5 h-3.5 text-[#6F93A1] flex-shrink-0" />
+                            <span className="truncate">{foundStudent.university}</span>
+                          </div>
+                        )}
+                        {foundStudent.city && (
+                          <div className="flex items-center gap-2 text-xs text-[#6b7280] dark:text-slate-400">
+                            <MapPin className="w-3.5 h-3.5 text-[#6F93A1] flex-shrink-0" />
+                            <span>{foundStudent.city}</span>
+                          </div>
+                        )}
+                      </div>
+                      <Button
+                        onClick={handleConfirmChild}
+                        loading={sending}
+                        className="w-full mt-4 rounded-2xl bg-[#6F93A1] hover:bg-[#4A7B8C] flex items-center justify-center gap-2"
+                      >
+                        <UserCheck className="w-4 h-4" />
+                        Ya, Ini Anak Saya
+                      </Button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <p className="text-[11px] text-center text-[#9ca3af] dark:text-slate-500 leading-relaxed">
+                  Setelah dikirim, anak Anda akan menerima notifikasi dan perlu menyetujui permintaan ini.
+                </p>
               </motion.div>
             </>
           )}
@@ -166,8 +250,8 @@ export default function ParentPage() {
             <Users className="w-14 h-14 mx-auto mb-4 text-[#9ca3af] dark:text-slate-500 opacity-40" />
             <h3 className="text-base font-bold text-[#374151] dark:text-slate-300 mb-2">{t.parent.noChildren}</h3>
             <p className="text-sm text-[#9ca3af] dark:text-slate-500 max-w-xs mx-auto">{t.parent.noChildrenDesc}</p>
-            <Button onClick={() => setShowAddChild(true)} className="mt-4 rounded-2xl">
-              <Plus className="w-4 h-4 mr-2" /> {t.parent.addChild}
+            <Button onClick={() => setShowFindChild(true)} className="mt-4 rounded-2xl">
+              <Search className="w-4 h-4 mr-2" /> Temukan Anak Saya
             </Button>
           </motion.div>
         ) : (
